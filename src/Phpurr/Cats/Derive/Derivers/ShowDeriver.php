@@ -20,6 +20,8 @@ use ReflectionProperty;
  */
 final class ShowDeriver implements Deriver
 {
+    use ReadsProperties;
+
     public function typeclassInterface(): string
     {
         return Show::class;
@@ -70,7 +72,7 @@ final class ShowDeriver implements Deriver
                 }
 
                 if (is_string($value)) {
-                    return "'" . $value . "'";
+                    return "'" . str_replace("'", "\\'", $value) . "'";
                 }
 
                 if (is_bool($value)) {
@@ -88,21 +90,5 @@ final class ShowDeriver implements Deriver
                 return (string) $value;
             }
         };
-    }
-
-    /**
-     * @param ReflectionClass<object> $class
-     * @return list<ReflectionProperty>
-     */
-    private function getReadonlyProperties(ReflectionClass $class): array
-    {
-        $properties = [];
-        foreach ($class->getProperties() as $prop) {
-            if ($prop->isReadOnly()) {
-                $properties[] = $prop;
-            }
-        }
-
-        return $properties;
     }
 }

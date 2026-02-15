@@ -22,6 +22,8 @@ use RuntimeException;
  */
 final class SemigroupDeriver implements Deriver
 {
+    use ReadsProperties;
+
     public function typeclassInterface(): string
     {
         return Semigroup::class;
@@ -56,22 +58,17 @@ final class SemigroupDeriver implements Deriver
                     $vx = $prop->getValue($x);
                     $vy = $prop->getValue($y);
 
-                    $values[$prop->getName()] = $this->combineValues($vx, $vy, $prop->getName());
+                    $values[] = $this->combineValues($vx, $vy, $prop->getName());
                 }
 
                 $ref = new ReflectionClass($this->className);
-                $instance = $ref->newInstanceWithoutConstructor();
 
-                foreach ($this->properties as $prop) {
-                    $prop->setValue($instance, $values[$prop->getName()]);
-                }
-
-                return $instance;
+                return $ref->newInstanceArgs($values);
             }
 
             private function combineValues(mixed $vx, mixed $vy, string $propName): mixed
             {
-                if (is_object($vx) && is_object($vy)) {
+                if (is_object($vx) && is_object($vy) && $vx::class === $vy::class) {
                     $propClass = $vx::class;
                     if ($this->engine->canDerive($propClass, Semigroup::class)) {
                         /** @var Semigroup<mixed> $semigroup */
@@ -106,21 +103,5 @@ final class SemigroupDeriver implements Deriver
                 );
             }
         };
-    }
-
-    /**
-     * @param ReflectionClass<object> $class
-     * @return list<ReflectionProperty>
-     */
-    private function getReadonlyProperties(ReflectionClass $class): array
-    {
-        $properties = [];
-        foreach ($class->getProperties() as $prop) {
-            if ($prop->isReadOnly()) {
-                $properties[] = $prop;
-            }
-        }
-
-        return $properties;
     }
 }

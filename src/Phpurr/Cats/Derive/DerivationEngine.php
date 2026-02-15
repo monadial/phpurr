@@ -40,23 +40,7 @@ final class DerivationEngine
             return false;
         }
 
-        $ref = new ReflectionClass($className);
-        $attributes = $ref->getAttributes(Derives::class);
-
-        if ($attributes === []) {
-            return false;
-        }
-
-        foreach ($attributes as $attribute) {
-            /** @var Derives $derives */
-            $derives = $attribute->newInstance();
-
-            if (in_array($typeclass, $derives->typeclasses, true)) {
-                return true;
-            }
-        }
-
-        return false;
+        return $this->hasTypeclassInDerives(new ReflectionClass($className), $typeclass);
     }
 
     /**
@@ -73,7 +57,19 @@ final class DerivationEngine
             return $this->cache[$className][$typeclass];
         }
 
-        if (!$this->canDerive($className, $typeclass)) {
+        if (!class_exists($className)) {
+            throw new RuntimeException(
+                sprintf(
+                    'Cannot derive %s for %s: class does not exist',
+                    $typeclass,
+                    $className,
+                ),
+            );
+        }
+
+        $ref = new ReflectionClass($className);
+
+        if (!$this->hasTypeclassInDerives($ref, $typeclass)) {
             throw new RuntimeException(
                 sprintf(
                     'Cannot derive %s for %s: class does not have #[Derives] listing that typeclass',
@@ -89,10 +85,28 @@ final class DerivationEngine
             );
         }
 
-        $ref = new ReflectionClass($className);
         $instance = $this->derivers[$typeclass]->derive($ref, $this);
         $this->cache[$className][$typeclass] = $instance;
 
         return $instance;
+    }
+
+    /**
+     * @param ReflectionClass<object> $ref
+     */
+    private function hasTypeclassInDerives(ReflectionClass $ref, string $typeclass): bool
+    {
+        $attributes = $ref->getAttributes(Derives::class);
+
+        foreach ($attributes as $attribute) {
+            /** @var Derives $derives */
+            $derives = $attribute->newInstance();
+
+            if (in_array($typeclass, $derives->typeclasses, true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

@@ -18,6 +18,8 @@ use ReflectionProperty;
  */
 final class EqDeriver implements Deriver
 {
+    use ReadsProperties;
+
     public function typeclassInterface(): string
     {
         return Eq::class;
@@ -51,7 +53,7 @@ final class EqDeriver implements Deriver
                     $vx = $prop->getValue($x);
                     $vy = $prop->getValue($y);
 
-                    if (is_object($vx) && is_object($vy)) {
+                    if (is_object($vx) && is_object($vy) && $vx::class === $vy::class) {
                         $propClass = $vx::class;
                         if ($this->engine->canDerive($propClass, Eq::class)) {
                             /** @var Eq<mixed> $eq */
@@ -76,21 +78,5 @@ final class EqDeriver implements Deriver
                 return !$this->eqv($x, $y);
             }
         };
-    }
-
-    /**
-     * @param ReflectionClass<object> $class
-     * @return list<ReflectionProperty>
-     */
-    private function getReadonlyProperties(ReflectionClass $class): array
-    {
-        $properties = [];
-        foreach ($class->getProperties() as $prop) {
-            if ($prop->isReadOnly()) {
-                $properties[] = $prop;
-            }
-        }
-
-        return $properties;
     }
 }

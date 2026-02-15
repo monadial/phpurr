@@ -19,6 +19,8 @@ use ReflectionProperty;
  */
 final class OrderDeriver implements Deriver
 {
+    use ReadsProperties;
+
     public function typeclassInterface(): string
     {
         return Order::class;
@@ -48,7 +50,7 @@ final class OrderDeriver implements Deriver
                     $vx = $prop->getValue($x);
                     $vy = $prop->getValue($y);
 
-                    if (is_object($vx) && is_object($vy)) {
+                    if (is_object($vx) && is_object($vy) && $vx::class === $vy::class) {
                         $propClass = $vx::class;
                         if ($this->engine->canDerive($propClass, Order::class)) {
                             /** @var Order<mixed> $order */
@@ -90,21 +92,5 @@ final class OrderDeriver implements Deriver
                 return $this->compare($x, $y) <= 0 ? $x : $y;
             }
         };
-    }
-
-    /**
-     * @param ReflectionClass<object> $class
-     * @return list<ReflectionProperty>
-     */
-    private function getReadonlyProperties(ReflectionClass $class): array
-    {
-        $properties = [];
-        foreach ($class->getProperties() as $prop) {
-            if ($prop->isReadOnly()) {
-                $properties[] = $prop;
-            }
-        }
-
-        return $properties;
     }
 }
