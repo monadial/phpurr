@@ -5,7 +5,7 @@
     "license": "MIT",
     "minimum-stability": "stable",
     "require": {
-        "php": "^8.4"
+        "php": "^8.5"
     },
     "require-dev": {
         "phpunit/phpunit": "^11.0",
@@ -31,6 +31,10 @@
             "src/Phpurr/Cats/Syntax/DoNotation.php",
             "src/Phpurr/Cats/Syntax/Memoize.php",
             "src/Phpurr/Cats/Syntax/MapN.php",
+            "src/Phpurr/Cats/Syntax/PipeSyntax.php",
+            "src/Phpurr/Cats/Syntax/BifunctorSyntax.php",
+            "src/Phpurr/Cats/Syntax/SemigroupKSyntax.php",
+            "src/Phpurr/Cats/Syntax/TraverseSyntax.php",
             "src/Phpurr/Cats/init.php"
         ]
     },

@@ -44,14 +44,19 @@ use Phpurr\Cats\Core\Bimonad;
 use Phpurr\Cats\Core\CoflatMap;
 use Phpurr\Cats\Core\SemigroupK;
 use Phpurr\Cats\Core\Bifunctor;
-use Phpurr\Cats\Data\OptionKind;
+use Phpurr\Cats\Core\MonoidK;
+use Phpurr\Cats\Data\ChainKind;
 use Phpurr\Cats\Data\EitherKind;
 use Phpurr\Cats\Data\IdKind;
+use Phpurr\Cats\Data\NonEmptyChainKind;
 use Phpurr\Cats\Data\NonEmptyListKind;
-use Phpurr\Cats\Data\Instances\OptionInstances;
+use Phpurr\Cats\Data\OptionKind;
+use Phpurr\Cats\Data\Instances\ChainInstances;
 use Phpurr\Cats\Data\Instances\EitherInstances;
 use Phpurr\Cats\Data\Instances\IdInstances;
+use Phpurr\Cats\Data\Instances\NonEmptyChainInstances;
 use Phpurr\Cats\Data\Instances\NonEmptyListInstances;
+use Phpurr\Cats\Data\Instances\OptionInstances;
 
 /**
  * Registers all built-in typeclass instances with the global TypeclassRegistry
@@ -146,6 +151,18 @@ final class Bootstrap
         $nelFactory = fn() => new NonEmptyListInstances();
         foreach ([Functor::class, Apply::class, Applicative::class, FlatMap::class, Monad::class, Foldable::class, Comonad::class, CoflatMap::class, SemigroupK::class] as $tc) {
             $registry->register(NonEmptyListKind::class, $tc, $nelFactory);
+        }
+
+        // Chain instances
+        $chainFactory = fn() => new ChainInstances();
+        foreach ([Functor::class, Apply::class, Applicative::class, FlatMap::class, Monad::class, Foldable::class, Traverse::class, Alternative::class, SemigroupK::class, MonoidK::class] as $tc) {
+            $registry->register(ChainKind::class, $tc, $chainFactory);
+        }
+
+        // NonEmptyChain instances
+        $necFactory = fn() => new NonEmptyChainInstances();
+        foreach ([Functor::class, Apply::class, Applicative::class, FlatMap::class, Monad::class, Foldable::class, Comonad::class, CoflatMap::class, SemigroupK::class] as $tc) {
+            $registry->register(NonEmptyChainKind::class, $tc, $necFactory);
         }
     }
 
