@@ -1,0 +1,9 @@
+services:
+  phpurr:
+    container_name: phpurr
+    build: .
+    volumes:
+      - .:/app:delegated
+    env_file:
+      - .env
+    command: /bin/sh -c "while sleep 1000; do :; done"

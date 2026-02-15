@@ -1,0 +1,8 @@
+default:
+    suites:
+        default:
+            paths:
+                - tests/Behat/features
+            contexts:
+                - Phpurr\Cats\Tests\Behat\FeatureContext
+    extensions: ~
