@@ -19,7 +19,20 @@
         "psr-4": {
             "Phpurr\\Cats\\": "src/Phpurr/Cats/"
         },
-        "files": []
+        "files": [
+            "src/Phpurr/Cats/Syntax/functions.php",
+            "src/Phpurr/Cats/Syntax/FunctorSyntax.php",
+            "src/Phpurr/Cats/Syntax/MonadSyntax.php",
+            "src/Phpurr/Cats/Syntax/ApplicativeSyntax.php",
+            "src/Phpurr/Cats/Syntax/FoldableSyntax.php",
+            "src/Phpurr/Cats/Syntax/ComposeSyntax.php",
+            "src/Phpurr/Cats/Syntax/EqSyntax.php",
+            "src/Phpurr/Cats/Syntax/ShowSyntax.php",
+            "src/Phpurr/Cats/Syntax/DoNotation.php",
+            "src/Phpurr/Cats/Syntax/Memoize.php",
+            "src/Phpurr/Cats/Syntax/MapN.php",
+            "src/Phpurr/Cats/init.php"
+        ]
     },
     "autoload-dev": {
         "psr-4": {
