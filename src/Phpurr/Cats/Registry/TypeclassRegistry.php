@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Phpurr\Cats\Registry;
 
+use Phpurr\Cats\Derive\DerivationEngine;
+
 final class TypeclassRegistry
 {
     private static ?self $globalInstance = null;
@@ -14,10 +16,17 @@ final class TypeclassRegistry
     /** @var array<string, array<string, object>> */
     private array $cache = [];
 
+    private ?DerivationEngine $derivationEngine = null;
+
     public function register(string $brand, string $typeclass, callable $factory): void
     {
         $this->factories[$brand][$typeclass] = $factory;
         unset($this->cache[$brand][$typeclass]);
+    }
+
+    public function setDerivationEngine(DerivationEngine $engine): void
+    {
+        $this->derivationEngine = $engine;
     }
 
     /**
@@ -33,15 +42,23 @@ final class TypeclassRegistry
             return $this->cache[$brand][$typeclass];
         }
 
-        if (!isset($this->factories[$brand][$typeclass])) {
-            throw new TypeclassNotFound($brand, $typeclass);
+        if (isset($this->factories[$brand][$typeclass])) {
+            $instance = ($this->factories[$brand][$typeclass])();
+            $this->cache[$brand][$typeclass] = $instance;
+
+            /** @var TC */
+            return $instance;
         }
 
-        $instance = ($this->factories[$brand][$typeclass])();
-        $this->cache[$brand][$typeclass] = $instance;
+        if ($this->derivationEngine !== null && $this->derivationEngine->canDerive($brand, $typeclass)) {
+            $instance = $this->derivationEngine->derive($brand, $typeclass);
+            $this->cache[$brand][$typeclass] = $instance;
 
-        /** @var TC */
-        return $instance;
+            /** @var TC */
+            return $instance;
+        }
+
+        throw new TypeclassNotFound($brand, $typeclass);
     }
 
     public static function global(): self
