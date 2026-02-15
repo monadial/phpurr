@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Phpurr\Cats\Data;
 
 use Phpurr\Cats\Core\Kind;
+use Phpurr\Cats\Core\BrandAware;
 
 /**
  * Id is the identity type -- wraps a value with no additional context.
@@ -13,8 +14,16 @@ use Phpurr\Cats\Core\Kind;
  * @template A
  * @implements Kind<IdKind, A>
  */
-final class Id implements Kind
+final class Id implements Kind, BrandAware
 {
+    /**
+     * @return class-string The brand class for Id.
+     */
+    public static function brand(): string
+    {
+        return IdKind::class;
+    }
+
     /**
      * @param A $value
      */

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Phpurr\Cats\Data;
 
 use Phpurr\Cats\Core\Kind;
+use Phpurr\Cats\Core\BrandAware;
 
 /**
  * Option represents an optional value: Some(value) or None.
@@ -12,8 +13,16 @@ use Phpurr\Cats\Core\Kind;
  * @template A
  * @implements Kind<OptionKind, A>
  */
-abstract class Option implements Kind
+abstract class Option implements Kind, BrandAware
 {
+    /**
+     * @return class-string The brand class for Option.
+     */
+    public static function brand(): string
+    {
+        return OptionKind::class;
+    }
+
     /**
      * @template B
      * @param B $value

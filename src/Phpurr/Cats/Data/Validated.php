@@ -6,6 +6,7 @@ namespace Phpurr\Cats\Data;
 
 use Phpurr\Cats\Core\Kind;
 use Phpurr\Cats\Core\Kind2;
+use Phpurr\Cats\Core\BrandAware;
 
 /**
  * Validated represents either a valid value or accumulated errors.
@@ -15,8 +16,16 @@ use Phpurr\Cats\Core\Kind2;
  * @template A The valid type
  * @implements Kind2<ValidatedKind, E, A>
  */
-abstract class Validated implements Kind2
+abstract class Validated implements Kind2, BrandAware
 {
+    /**
+     * @return class-string The brand class for Validated.
+     */
+    public static function brand(): string
+    {
+        return ValidatedKind::class;
+    }
+
     /**
      * @template B
      * @param B $value

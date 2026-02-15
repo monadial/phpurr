@@ -6,6 +6,7 @@ namespace Phpurr\Cats\Data;
 
 use Phpurr\Cats\Core\Kind;
 use Phpurr\Cats\Core\Kind2;
+use Phpurr\Cats\Core\BrandAware;
 
 /**
  * Ior (Inclusive-Or) represents a value that is one of:
@@ -20,8 +21,16 @@ use Phpurr\Cats\Core\Kind2;
  * @template B The right type
  * @implements Kind2<IorKind, A, B>
  */
-abstract class Ior implements Kind2
+abstract class Ior implements Kind2, BrandAware
 {
+    /**
+     * @return class-string The brand class for Ior.
+     */
+    public static function brand(): string
+    {
+        return IorKind::class;
+    }
+
     /**
      * Create an Ior containing only a left value.
      *

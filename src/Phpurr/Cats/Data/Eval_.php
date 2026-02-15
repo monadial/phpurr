@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Phpurr\Cats\Data;
 
 use Phpurr\Cats\Core\Kind;
+use Phpurr\Cats\Core\BrandAware;
 
 /**
  * Eval is a data type for controlling evaluation: lazy, eager, and memoized.
@@ -19,8 +20,16 @@ use Phpurr\Cats\Core\Kind;
  * @template A
  * @implements Kind<EvalKind, A>
  */
-abstract class Eval_ implements Kind
+abstract class Eval_ implements Kind, BrandAware
 {
+    /**
+     * @return class-string The brand class for Eval_.
+     */
+    public static function brand(): string
+    {
+        return EvalKind::class;
+    }
+
     /**
      * Evaluate and return the value. Stack-safe via trampolining.
      *

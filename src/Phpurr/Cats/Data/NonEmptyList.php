@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Phpurr\Cats\Data;
 
 use Phpurr\Cats\Core\Kind;
+use Phpurr\Cats\Core\BrandAware;
 
 /**
  * A non-empty list: guaranteed to have at least one element.
@@ -13,8 +14,16 @@ use Phpurr\Cats\Core\Kind;
  * @template A
  * @implements Kind<NonEmptyListKind, A>
  */
-final class NonEmptyList implements Kind
+final class NonEmptyList implements Kind, BrandAware
 {
+    /**
+     * @return class-string The brand class for NonEmptyList.
+     */
+    public static function brand(): string
+    {
+        return NonEmptyListKind::class;
+    }
+
     /**
      * @param A $head
      * @param array<int, A> $tail

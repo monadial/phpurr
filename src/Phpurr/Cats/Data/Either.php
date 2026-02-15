@@ -6,6 +6,7 @@ namespace Phpurr\Cats\Data;
 
 use Phpurr\Cats\Core\Kind;
 use Phpurr\Cats\Core\Kind2;
+use Phpurr\Cats\Core\BrandAware;
 
 /**
  * Either represents a value of one of two possible types: Left<E> or Right<A>.
@@ -15,8 +16,16 @@ use Phpurr\Cats\Core\Kind2;
  * @template A The right (success) type
  * @implements Kind2<EitherKind, E, A>
  */
-abstract class Either implements Kind2
+abstract class Either implements Kind2, BrandAware
 {
+    /**
+     * @return class-string The brand class for Either.
+     */
+    public static function brand(): string
+    {
+        return EitherKind::class;
+    }
+
     /**
      * @template B
      * @param B $value
