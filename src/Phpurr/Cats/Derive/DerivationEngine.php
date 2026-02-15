@@ -8,8 +8,8 @@ use ReflectionClass;
 use RuntimeException;
 
 /**
- * Inspects #[Derives] attributes on classes and dispatches to the
- * appropriate Deriver to generate typeclass instances.
+ * Inspects #[Derives] and #[Derive] attributes on classes and dispatches
+ * to the appropriate Deriver to generate typeclass instances.
  *
  * Results are cached so derivation happens only once per class/typeclass pair.
  */
@@ -30,7 +30,7 @@ final class DerivationEngine
     }
 
     /**
-     * Check whether a class has #[Derives] with the given typeclass listed.
+     * Check whether a class has #[Derives] or #[Derive] with the given typeclass.
      *
      * Returns false safely for non-existent class names.
      */
@@ -92,10 +92,67 @@ final class DerivationEngine
     }
 
     /**
+     * Derive a typeclass instance with explicit options (by:, etc.).
+     *
+     * Used by the Instances facade when a #[Derive] attribute with options is found.
+     *
+     * @param class-string $className
+     * @param class-string $typeclass
+     * @param ?string $by             Single-field derivation
+     * @param array<string, mixed> $options Additional options
+     * @return object The derived typeclass instance
+     * @throws RuntimeException If derivation is not possible
+     */
+    public function deriveWithOptions(
+        string $className,
+        string $typeclass,
+        ?string $by = null,
+        array $options = [],
+    ): object {
+        // Build a unique cache key that includes options
+        $optionsKey = $by !== null ? ':by=' . $by : '';
+        $cacheKey = $typeclass . $optionsKey;
+
+        if (isset($this->cache[$className][$cacheKey])) {
+            return $this->cache[$className][$cacheKey];
+        }
+
+        if (!class_exists($className)) {
+            throw new RuntimeException(
+                sprintf(
+                    'Cannot derive %s for %s: class does not exist',
+                    $typeclass,
+                    $className,
+                ),
+            );
+        }
+
+        if (!isset($this->derivers[$typeclass])) {
+            throw new RuntimeException(
+                sprintf('No deriver registered for typeclass %s', $typeclass),
+            );
+        }
+
+        $ref = new ReflectionClass($className);
+        $deriver = $this->derivers[$typeclass];
+
+        if ($deriver instanceof OptionsAwareDeriver) {
+            $instance = $deriver->deriveWithOptions($ref, $this, $by, $options);
+        } else {
+            $instance = $deriver->derive($ref, $this);
+        }
+
+        $this->cache[$className][$cacheKey] = $instance;
+
+        return $instance;
+    }
+
+    /**
      * @param ReflectionClass<object> $ref
      */
     private function hasTypeclassInDerives(ReflectionClass $ref, string $typeclass): bool
     {
+        // Check #[Derives(...)] (multi-typeclass)
         $attributes = $ref->getAttributes(Derives::class);
 
         foreach ($attributes as $attribute) {
@@ -103,6 +160,18 @@ final class DerivationEngine
             $derives = $attribute->newInstance();
 
             if (in_array($typeclass, $derives->typeclasses, true)) {
+                return true;
+            }
+        }
+
+        // Check #[Derive(typeClass: ...)] (single-typeclass with options)
+        $deriveAttributes = $ref->getAttributes(Derive::class);
+
+        foreach ($deriveAttributes as $attribute) {
+            /** @var Derive $derive */
+            $derive = $attribute->newInstance();
+
+            if ($derive->typeClass === $typeclass) {
                 return true;
             }
         }

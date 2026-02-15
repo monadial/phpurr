@@ -6,9 +6,11 @@ namespace Phpurr\Cats\Derive\Derivers;
 
 use Phpurr\Cats\Derive\DerivationEngine;
 use Phpurr\Cats\Derive\Deriver;
+use Phpurr\Cats\Derive\OptionsAwareDeriver;
 use Phpurr\Cats\Kernel\Order;
 use ReflectionClass;
 use ReflectionProperty;
+use RuntimeException;
 
 /**
  * Derives Order instances by comparing properties in declaration order.
@@ -16,8 +18,11 @@ use ReflectionProperty;
  * Uses lexicographic comparison: the first non-zero comparison wins.
  * For nested objects whose class has #[Derives(Order::class)], the engine
  * is used to recursively resolve an Order instance.
+ *
+ * Supports `by:` option for single-field derivation:
+ *   #[Derive(Order::class, by: 'x')]
  */
-final class OrderDeriver implements Deriver
+final class OrderDeriver implements OptionsAwareDeriver
 {
     use ReadsProperties;
 
@@ -30,6 +35,58 @@ final class OrderDeriver implements Deriver
     {
         $properties = $this->getReadonlyProperties($class);
 
+        return $this->buildOrderInstance($properties, $engine);
+    }
+
+    public function deriveWithOptions(
+        ReflectionClass $class,
+        DerivationEngine $engine,
+        ?string $by = null,
+        array $options = [],
+    ): object {
+        if ($by !== null) {
+            $prop = $this->findProperty($class, $by);
+
+            return $this->buildOrderInstance([$prop], $engine);
+        }
+
+        return $this->derive($class, $engine);
+    }
+
+    /**
+     * @param ReflectionClass<object> $class
+     */
+    private function findProperty(ReflectionClass $class, string $name): ReflectionProperty
+    {
+        if (!$class->hasProperty($name)) {
+            throw new RuntimeException(
+                sprintf(
+                    'Cannot derive Order by: \'%s\' for %s: property does not exist',
+                    $name,
+                    $class->getName(),
+                ),
+            );
+        }
+
+        $prop = $class->getProperty($name);
+        if (!$prop->isReadOnly()) {
+            throw new RuntimeException(
+                sprintf(
+                    'Cannot derive Order by: \'%s\' for %s: property is not readonly',
+                    $name,
+                    $class->getName(),
+                ),
+            );
+        }
+
+        return $prop;
+    }
+
+    /**
+     * @param list<ReflectionProperty> $properties
+     */
+    private function buildOrderInstance(array $properties, DerivationEngine $engine): Order
+    {
         return new class ($properties, $engine) implements Order {
             /** @var list<ReflectionProperty> */
             private readonly array $properties;
