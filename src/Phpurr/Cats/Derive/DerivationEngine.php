@@ -47,10 +47,16 @@ final class DerivationEngine
             return false;
         }
 
-        /** @var Derives $derives */
-        $derives = $attributes[0]->newInstance();
+        foreach ($attributes as $attribute) {
+            /** @var Derives $derives */
+            $derives = $attribute->newInstance();
 
-        return in_array($typeclass, $derives->typeclasses, true);
+            if (in_array($typeclass, $derives->typeclasses, true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

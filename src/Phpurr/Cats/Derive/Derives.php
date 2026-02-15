@@ -15,7 +15,7 @@ use Attribute;
  *
  * @param list<class-string> $typeclasses The typeclass interfaces to derive
  */
-#[Attribute(Attribute::TARGET_CLASS)]
+#[Attribute(Attribute::TARGET_CLASS | Attribute::IS_REPEATABLE)]
 final class Derives
 {
     /** @var list<class-string> */

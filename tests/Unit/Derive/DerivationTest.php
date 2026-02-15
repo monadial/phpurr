@@ -24,6 +24,7 @@ use Phpurr\Cats\Tests\Unit\Derive\Fixtures\Empty_;
 use Phpurr\Cats\Tests\Unit\Derive\Fixtures\Person;
 use Phpurr\Cats\Tests\Unit\Derive\Fixtures\Stats;
 use Phpurr\Cats\Tests\Unit\Derive\Fixtures\NoDerivesClass;
+use Phpurr\Cats\Tests\Unit\Derive\Fixtures\Color;
 use RuntimeException;
 
 final class DerivationTest extends TestCase
@@ -424,6 +425,22 @@ final class DerivationTest extends TestCase
         $this->assertTrue($eq->eqv($p, new Point(1, 2)));
         $this->assertSame('Point(x=1, y=2)', $show->show($p));
         $this->assertSame(0, $order->compare($p, new Point(1, 2)));
+    }
+
+    public function testRepeatableDerivesAttribute(): void
+    {
+        // Color uses two separate #[Derives] attributes
+        $this->assertTrue($this->engine->canDerive(Color::class, Eq::class));
+        $this->assertTrue($this->engine->canDerive(Color::class, Show::class));
+
+        /** @var Eq<Color> $eq */
+        $eq = $this->engine->derive(Color::class, Eq::class);
+        $this->assertTrue($eq->eqv(new Color(255, 0, 0), new Color(255, 0, 0)));
+        $this->assertFalse($eq->eqv(new Color(255, 0, 0), new Color(0, 255, 0)));
+
+        /** @var Show<Color> $show */
+        $show = $this->engine->derive(Color::class, Show::class);
+        $this->assertSame('Color(r=255, g=0, b=0)', $show->show(new Color(255, 0, 0)));
     }
 
     public function testOrderDeriveThreeProperties(): void
