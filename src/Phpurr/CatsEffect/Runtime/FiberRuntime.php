@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Phpurr\CatsEffect\Runtime;
 
+use Phpurr\CatsEffect\CanceledException;
 use Phpurr\CatsEffect\IO;
 use Phpurr\CatsEffect\IOFiber;
 use Phpurr\CatsEffect\Outcome;
@@ -51,12 +52,15 @@ final class FiberRuntime implements IORuntime
             try {
                 $result = $runtime->interpret($io);
                 $ioFiber->complete(Outcome::succeeded(IO::pure($result)));
+            } catch (CanceledException) {
+                $ioFiber->complete(Outcome::canceled());
             } catch (\Throwable $e) {
                 $ioFiber->complete(Outcome::errored($e));
             }
         });
 
         $ioFiber = new IOFiber($fiber);
+        
         return $ioFiber;
     }
 

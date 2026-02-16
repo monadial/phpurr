@@ -28,18 +28,23 @@ final class IO implements Kind, BrandAware
     private const TAG_CEDE = 'cede';
     private const TAG_START = 'start';
     private const TAG_NEVER = 'never';
+    private const TAG_CANCELED = 'canceled';
+    private const TAG_ON_CANCEL = 'onCancel';
+    private const TAG_UNCANCELABLE = 'uncancelable';
 
     // Frame types for the continuation stack
     private const FRAME_MAP = 0;
     private const FRAME_FLAT_MAP = 1;
     private const FRAME_ATTEMPT = 2;
     private const FRAME_HANDLE_ERROR = 3;
+    private const FRAME_ON_CANCEL = 4;
 
     private function __construct(
         private readonly string $tag,
         private readonly mixed $value = null,
         private readonly ?self $source = null,
         private readonly mixed $fn = null,
+        private readonly ?self $source2 = null,
     ) {
     }
 
@@ -106,6 +111,25 @@ final class IO implements Kind, BrandAware
         return new self(self::TAG_NEVER);
     }
 
+    /**
+     * Self-cancel this fiber.
+     * @return IO<never>
+     */
+    public static function canceled(): self
+    {
+        return new self(self::TAG_CANCELED);
+    }
+
+    /**
+     * Run body in an uncancelable region.
+     * @param callable(callable(IO): IO): IO<A> $body Receives a $poll function
+     * @return IO<A>
+     */
+    public static function uncancelable(callable $body): self
+    {
+        return new self(self::TAG_UNCANCELABLE, null, null, $body);
+    }
+
     // --- Instance methods ---
 
     /**
@@ -154,6 +178,36 @@ final class IO implements Kind, BrandAware
     public function start(): self
     {
         return new self(self::TAG_START, null, $this);
+    }
+
+    /**
+     * Register a finalizer to run if this IO is canceled.
+     * @param IO<mixed> $finalizer
+     * @return IO<A>
+     */
+    public function onCancel(IO $finalizer): self
+    {
+        return new self(self::TAG_ON_CANCEL, null, $this, null, $finalizer);
+    }
+
+    /**
+     * Guarantee that a finalizer runs regardless of outcome (success, error, or cancel).
+     * @param IO<mixed> $finalizer
+     * @return IO<A>
+     */
+    public function guarantee(IO $finalizer): self
+    {
+        return $this
+            ->onCancel($finalizer)
+            ->attempt()
+            ->flatMap(function ($either) use ($finalizer) {
+                return $finalizer->flatMap(function () use ($either) {
+                    return $either->match(
+                        fn(\Throwable $e) => IO::raiseError($e),
+                        fn($a) => IO::pure($a),
+                    );
+                });
+            });
     }
 
     // --- Execution ---
@@ -212,6 +266,9 @@ final class IO implements Kind, BrandAware
                             case self::FRAME_HANDLE_ERROR:
                                 // No error, skip handler
                                 break;
+                            case self::FRAME_ON_CANCEL:
+                                // No cancel, skip finalizer
+                                break;
                         }
                     }
                     return $value;
@@ -235,6 +292,9 @@ final class IO implements Kind, BrandAware
                                     continue 2; // continue unwinding
                                 }
                                 break 3; // back to main while
+                            case self::FRAME_ON_CANCEL:
+                                // Not a cancel, skip finalizer on error path
+                                break;
                             default:
                                 // Skip map/flatMap frames on error path
                                 break;
@@ -290,6 +350,33 @@ final class IO implements Kind, BrandAware
                         $onNever();
                     }
                     throw new \LogicException('Never should not return');
+
+                case self::TAG_CANCELED:
+                    // Unwind cancel through the continuation stack
+                    while (!empty($stack)) {
+                        $frame = array_pop($stack);
+                        if ($frame[0] === self::FRAME_ON_CANCEL) {
+                            // Run finalizer
+                            try {
+                                $frame[1]->unsafeRunSyncWith($onCede, $onStart, $onNever);
+                            } catch (\Throwable) {
+                                // Swallow finalizer errors during cancelation
+                            }
+                        }
+                        // Skip all other frame types on cancel path
+                    }
+                    throw new CanceledException();
+
+                case self::TAG_ON_CANCEL:
+                    $stack[] = [self::FRAME_ON_CANCEL, $current->source2];
+                    $current = $current->source;
+                    break;
+
+                case self::TAG_UNCANCELABLE:
+                    // Evaluate the body, passing a $poll function (identity for now)
+                    $poll = fn(IO $io) => $io;
+                    $current = ($current->fn)($poll);
+                    break;
 
                 default:
                     throw new \LogicException("Unknown IO tag: {$current->tag}");
