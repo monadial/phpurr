@@ -25,6 +25,9 @@ final class IO implements Kind, BrandAware
     private const TAG_FLAT_MAP = 'flatMap';
     private const TAG_ATTEMPT = 'attempt';
     private const TAG_HANDLE_ERROR_WITH = 'handleErrorWith';
+    private const TAG_CEDE = 'cede';
+    private const TAG_START = 'start';
+    private const TAG_NEVER = 'never';
 
     // Frame types for the continuation stack
     private const FRAME_MAP = 0;
@@ -67,11 +70,6 @@ final class IO implements Kind, BrandAware
     }
 
     /**
-     * @template B
-     * @param callable(): B $thunk
-     * @return IO<B>
-     */
-    /**
      * IO that returns null (unit value).
      * @return IO<null>
      */
@@ -88,6 +86,24 @@ final class IO implements Kind, BrandAware
     public static function delay(callable $thunk): self
     {
         return new self(self::TAG_DELAY, null, null, $thunk);
+    }
+
+    /**
+     * Yield to the scheduler (cooperative yield point).
+     * @return IO<null>
+     */
+    public static function cede(): self
+    {
+        return new self(self::TAG_CEDE);
+    }
+
+    /**
+     * Never completes.
+     * @return IO<never>
+     */
+    public static function never(): self
+    {
+        return new self(self::TAG_NEVER);
     }
 
     // --- Instance methods ---
@@ -131,6 +147,15 @@ final class IO implements Kind, BrandAware
         return new self(self::TAG_HANDLE_ERROR_WITH, null, $this, $f);
     }
 
+    /**
+     * Spawn this IO as a concurrent fiber.
+     * @return IO<IOFiber<A>>
+     */
+    public function start(): self
+    {
+        return new self(self::TAG_START, null, $this);
+    }
+
     // --- Execution ---
 
     /**
@@ -142,6 +167,18 @@ final class IO implements Kind, BrandAware
      */
     public function unsafeRunSync(): mixed
     {
+        return $this->unsafeRunSyncWith();
+    }
+
+    /**
+     * Run with runtime callbacks for fiber-aware operations.
+     * @internal Used by FiberRuntime.
+     */
+    public function unsafeRunSyncWith(
+        ?callable $onCede = null,
+        ?callable $onStart = null,
+        ?callable $onNever = null,
+    ): mixed {
         $current = $this;
         /** @var array<array{int, mixed}> $stack */
         $stack = [];
@@ -232,6 +269,27 @@ final class IO implements Kind, BrandAware
                     $stack[] = [self::FRAME_HANDLE_ERROR, $current->fn];
                     $current = $current->source;
                     break;
+
+                case self::TAG_CEDE:
+                    if ($onCede) {
+                        $onCede();
+                    }
+                    $current = self::pure(null);
+                    break;
+
+                case self::TAG_START:
+                    if ($onStart === null) {
+                        throw new \LogicException('Start requires a FiberRuntime');
+                    }
+                    $fiber = $onStart($current->source);
+                    $current = self::pure($fiber);
+                    break;
+
+                case self::TAG_NEVER:
+                    if ($onNever) {
+                        $onNever();
+                    }
+                    throw new \LogicException('Never should not return');
 
                 default:
                     throw new \LogicException("Unknown IO tag: {$current->tag}");

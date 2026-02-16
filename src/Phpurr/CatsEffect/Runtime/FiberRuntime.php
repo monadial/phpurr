@@ -44,11 +44,12 @@ final class FiberRuntime implements IORuntime
 
     public function unsafeRunFiber(IO $io): IOFiber
     {
+        $runtime = $this;
         $ioFiber = null;
 
-        $fiber = $this->scheduler->enqueue(function () use ($io, &$ioFiber) {
+        $fiber = $this->scheduler->enqueue(function () use ($io, &$ioFiber, $runtime) {
             try {
-                $result = $io->unsafeRunSync();
+                $result = $runtime->interpret($io);
                 $ioFiber->complete(Outcome::succeeded(IO::pure($result)));
             } catch (\Throwable $e) {
                 $ioFiber->complete(Outcome::errored($e));
@@ -57,6 +58,28 @@ final class FiberRuntime implements IORuntime
 
         $ioFiber = new IOFiber($fiber);
         return $ioFiber;
+    }
+
+    /**
+     * Fiber-aware IO interpreter. Must be called from within a Fiber
+     * managed by this runtime's scheduler.
+     * @internal
+     */
+    public function interpret(IO $io): mixed
+    {
+        return $io->unsafeRunSyncWith(
+            onCede: function () {
+                \Fiber::suspend();
+            },
+            onStart: function (IO $child): IOFiber {
+                return $this->unsafeRunFiber($child);
+            },
+            onNever: function () {
+                while (true) {
+                    \Fiber::suspend();
+                }
+            },
+        );
     }
 
     public function shutdown(): void

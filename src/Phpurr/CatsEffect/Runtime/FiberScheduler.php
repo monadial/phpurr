@@ -54,10 +54,16 @@ final class FiberScheduler
 
         $fiber = $this->ready->dequeue();
 
+        $suspendValue = null;
         if (!$fiber->isStarted()) {
-            $fiber->start();
+            $suspendValue = $fiber->start();
         } elseif ($fiber->isSuspended()) {
-            $fiber->resume();
+            $suspendValue = $fiber->resume();
+        }
+
+        // Re-enqueue if fiber is still running and wasn't parked by sleep
+        if ($fiber->isSuspended() && $suspendValue !== 'sleep') {
+            $this->ready->enqueue($fiber);
         }
 
         return true;
