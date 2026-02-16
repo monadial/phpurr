@@ -57,6 +57,10 @@ use Phpurr\Cats\Data\Instances\IdInstances;
 use Phpurr\Cats\Data\Instances\NonEmptyChainInstances;
 use Phpurr\Cats\Data\Instances\NonEmptyListInstances;
 use Phpurr\Cats\Data\Instances\OptionInstances;
+use Phpurr\Cats\Free\FreeKind;
+use Phpurr\Cats\Free\FreeApplicativeKind;
+use Phpurr\Cats\Free\Instances\FreeInstances;
+use Phpurr\Cats\Free\Instances\FreeApplicativeInstances;
 
 /**
  * Registers all built-in typeclass instances with the global TypeclassRegistry
@@ -163,6 +167,18 @@ final class Bootstrap
         $necFactory = fn() => new NonEmptyChainInstances();
         foreach ([Functor::class, Apply::class, Applicative::class, FlatMap::class, Monad::class, Foldable::class, Comonad::class, CoflatMap::class, SemigroupK::class] as $tc) {
             $registry->register(NonEmptyChainKind::class, $tc, $necFactory);
+        }
+
+        // Free instances
+        $freeFactory = fn() => new FreeInstances();
+        foreach ([Functor::class, Apply::class, Applicative::class, FlatMap::class, Monad::class] as $tc) {
+            $registry->register(FreeKind::class, $tc, $freeFactory);
+        }
+
+        // FreeApplicative instances
+        $freeApFactory = fn() => new FreeApplicativeInstances();
+        foreach ([Functor::class, Apply::class, Applicative::class] as $tc) {
+            $registry->register(FreeApplicativeKind::class, $tc, $freeApFactory);
         }
     }
 
