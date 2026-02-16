@@ -254,6 +254,144 @@ final class IO implements Kind, BrandAware
             });
     }
 
+    // --- Race combinators ---
+
+    /**
+     * Race two IOs. Returns Either<[A, IOFiber<B>], [IOFiber<A>, B]>.
+     * The winner's value and the loser's fiber are returned.
+     *
+     * @template A
+     * @template B
+     * @param IO<A> $left
+     * @param IO<B> $right
+     * @return IO<\Phpurr\Cats\Data\Either>
+     */
+    public static function racePair(self $left, self $right): self
+    {
+        return $left->start()->flatMap(function (IOFiber $leftFiber) use ($right) {
+            return $right->start()->flatMap(function (IOFiber $rightFiber) use ($leftFiber) {
+                // Poll loop: cede until one completes
+                $poll = null;
+                $poll = function () use ($leftFiber, $rightFiber, &$poll): self {
+                    return self::delay(function () use ($leftFiber, $rightFiber) {
+                        $lo = $leftFiber->getOutcome();
+                        $ro = $rightFiber->getOutcome();
+                        return [$lo, $ro];
+                    })->flatMap(function ($outcomes) use ($leftFiber, $rightFiber, &$poll) {
+                        [$lo, $ro] = $outcomes;
+
+                        if ($lo !== null) {
+                            // Left completed first
+                            $value = $lo->match(
+                                fn(self $r) => $r->unsafeRunSync(),
+                                fn(\Throwable $e) => throw $e,
+                                fn() => throw new CanceledException(),
+                            );
+                            return self::pure(\Phpurr\Cats\Data\Either::left([$value, $rightFiber]));
+                        }
+
+                        if ($ro !== null) {
+                            // Right completed first
+                            $value = $ro->match(
+                                fn(self $r) => $r->unsafeRunSync(),
+                                fn(\Throwable $e) => throw $e,
+                                fn() => throw new CanceledException(),
+                            );
+                            return self::pure(\Phpurr\Cats\Data\Either::right([$leftFiber, $value]));
+                        }
+
+                        return self::cede()->flatMap(fn() => ($poll)());
+                    });
+                };
+
+                return $poll();
+            });
+        });
+    }
+
+    /**
+     * Race two IOs, returning Either<A, B> with the winner's value.
+     * The loser is canceled.
+     *
+     * @template A
+     * @template B
+     * @param IO<A> $left
+     * @param IO<B> $right
+     * @return IO<\Phpurr\Cats\Data\Either<A, B>>
+     */
+    public static function race(self $left, self $right): self
+    {
+        return self::racePair($left, $right)->flatMap(function (\Phpurr\Cats\Data\Either $result) {
+            return $result->match(
+                function (array $pair) {
+                    [$value, $loserFiber] = $pair;
+                    $loserFiber->requestCancel();
+                    return self::pure(\Phpurr\Cats\Data\Either::left($value));
+                },
+                function (array $pair) {
+                    [$loserFiber, $value] = $pair;
+                    $loserFiber->requestCancel();
+                    return self::pure(\Phpurr\Cats\Data\Either::right($value));
+                },
+            );
+        });
+    }
+
+    /**
+     * Run two IOs concurrently and collect both results.
+     *
+     * @template A
+     * @template B
+     * @param IO<A> $left
+     * @param IO<B> $right
+     * @return IO<array{A, B}>
+     */
+    public static function both(self $left, self $right): self
+    {
+        return $left->start()->flatMap(function (IOFiber $leftFiber) use ($right) {
+            return $right->start()->flatMap(function (IOFiber $rightFiber) use ($leftFiber) {
+                // Poll until both complete
+                $poll = null;
+                $poll = function () use ($leftFiber, $rightFiber, &$poll): self {
+                    return self::delay(function () use ($leftFiber, $rightFiber) {
+                        return [$leftFiber->getOutcome(), $rightFiber->getOutcome()];
+                    })->flatMap(function ($outcomes) use (&$poll) {
+                        [$lo, $ro] = $outcomes;
+
+                        if ($lo !== null && $ro !== null) {
+                            $leftVal = $lo->match(
+                                fn(self $r) => $r->unsafeRunSync(),
+                                fn(\Throwable $e) => throw $e,
+                                fn() => throw new CanceledException(),
+                            );
+                            $rightVal = $ro->match(
+                                fn(self $r) => $r->unsafeRunSync(),
+                                fn(\Throwable $e) => throw $e,
+                                fn() => throw new CanceledException(),
+                            );
+                            return self::pure([$leftVal, $rightVal]);
+                        }
+
+                        // If one errored, propagate immediately
+                        foreach ([$lo, $ro] as $o) {
+                            if ($o !== null) {
+                                $o->match(
+                                    fn(self $r) => null, // success — wait for the other
+                                    fn(\Throwable $e) => throw $e,
+                                    fn() => throw new CanceledException(),
+                                );
+                            }
+                        }
+
+                        return self::cede()->flatMap(fn() => ($poll)());
+                    });
+                };
+
+                return $poll();
+            });
+        });
+    }
+
     // --- Execution ---
 
     /**

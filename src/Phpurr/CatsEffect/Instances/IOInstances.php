@@ -183,8 +183,7 @@ final class IOInstances implements Async
 
     public function racePair(Kind $fa, Kind $fb): Kind
     {
-        // Will be fully implemented in Phase 7 (Async)
-        throw new \LogicException('racePair requires Async runtime support');
+        return IO::racePair(IO::fix($fa), IO::fix($fb));
     }
 
     public function never(): Kind
