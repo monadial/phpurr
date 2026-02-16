@@ -66,6 +66,38 @@ final class IO implements Kind, BrandAware
         return new self(self::TAG_ERROR, $e);
     }
 
+    /**
+     * @template B
+     * @param callable(): B $thunk
+     * @return IO<B>
+     */
+    public static function delay(callable $thunk): self
+    {
+        return new self(self::TAG_DELAY, null, null, $thunk);
+    }
+
+    // --- Instance methods ---
+
+    /**
+     * @template B
+     * @param callable(A): B $f
+     * @return IO<B>
+     */
+    public function map(callable $f): self
+    {
+        return new self(self::TAG_MAP, null, $this, $f);
+    }
+
+    /**
+     * @template B
+     * @param callable(A): IO<B> $f
+     * @return IO<B>
+     */
+    public function flatMap(callable $f): self
+    {
+        return new self(self::TAG_FLAT_MAP, null, $this, $f);
+    }
+
     // --- Execution ---
 
     /**

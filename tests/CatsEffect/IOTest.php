@@ -57,4 +57,108 @@ final class IOTest extends TestCase
         $fixed = IO::fix($io);
         $this->assertSame(42, $fixed->unsafeRunSync());
     }
+
+    // --- Delay ---
+
+    public function testDelay(): void
+    {
+        $called = false;
+        $io = IO::delay(function () use (&$called) {
+            $called = true;
+            return 42;
+        });
+        $this->assertFalse($called, 'Delay should be lazy');
+        $this->assertSame(42, $io->unsafeRunSync());
+        $this->assertTrue($called);
+    }
+
+    public function testDelayThrows(): void
+    {
+        $io = IO::delay(fn() => throw new \RuntimeException('oops'));
+        $this->expectException(\RuntimeException::class);
+        $io->unsafeRunSync();
+    }
+
+    // --- Map ---
+
+    public function testMap(): void
+    {
+        $io = IO::pure(21)->map(fn(int $x) => $x * 2);
+        $this->assertSame(42, $io->unsafeRunSync());
+    }
+
+    public function testMapChained(): void
+    {
+        $io = IO::pure(10)
+            ->map(fn(int $x) => $x + 5)
+            ->map(fn(int $x) => $x * 2);
+        $this->assertSame(30, $io->unsafeRunSync());
+    }
+
+    public function testMapOverError(): void
+    {
+        $io = IO::raiseError(new \RuntimeException('fail'))
+            ->map(fn($x) => $x * 2);
+        $this->expectException(\RuntimeException::class);
+        $io->unsafeRunSync();
+    }
+
+    // --- FlatMap ---
+
+    public function testFlatMap(): void
+    {
+        $io = IO::pure(21)->flatMap(fn(int $x) => IO::pure($x * 2));
+        $this->assertSame(42, $io->unsafeRunSync());
+    }
+
+    public function testFlatMapChained(): void
+    {
+        $io = IO::pure(1)
+            ->flatMap(fn(int $x) => IO::pure($x + 1))
+            ->flatMap(fn(int $x) => IO::pure($x + 1))
+            ->flatMap(fn(int $x) => IO::pure($x + 1));
+        $this->assertSame(4, $io->unsafeRunSync());
+    }
+
+    public function testFlatMapWithError(): void
+    {
+        $io = IO::pure(42)->flatMap(fn($x) => IO::raiseError(new \RuntimeException('nope')));
+        $this->expectException(\RuntimeException::class);
+        $io->unsafeRunSync();
+    }
+
+    public function testFlatMapShortCircuitsOnError(): void
+    {
+        $called = false;
+        $io = IO::raiseError(new \RuntimeException('first'))
+            ->flatMap(function ($x) use (&$called) {
+                $called = true;
+                return IO::pure($x);
+            });
+        try {
+            $io->unsafeRunSync();
+        } catch (\RuntimeException) {
+        }
+        $this->assertFalse($called);
+    }
+
+    // --- Stack safety ---
+
+    public function testDeepFlatMapChain(): void
+    {
+        $io = IO::pure(0);
+        for ($i = 0; $i < 10000; $i++) {
+            $io = $io->flatMap(fn(int $x) => IO::pure($x + 1));
+        }
+        $this->assertSame(10000, $io->unsafeRunSync());
+    }
+
+    public function testDeepMapChain(): void
+    {
+        $io = IO::pure(0);
+        for ($i = 0; $i < 10000; $i++) {
+            $io = $io->map(fn(int $x) => $x + 1);
+        }
+        $this->assertSame(10000, $io->unsafeRunSync());
+    }
 }
