@@ -32,6 +32,7 @@ final class IO implements Kind, BrandAware
     private const TAG_CANCELED = 'canceled';
     private const TAG_ON_CANCEL = 'onCancel';
     private const TAG_UNCANCELABLE = 'uncancelable';
+    private const TAG_SLEEP = 'sleep';
 
     // Frame types for the continuation stack
     private const FRAME_MAP = 0;
@@ -147,6 +148,16 @@ final class IO implements Kind, BrandAware
         return new self(self::TAG_UNCANCELABLE, null, null, $body);
     }
 
+    /**
+     * Suspend for a given duration.
+     * @param float $seconds Duration in seconds
+     * @return IO<null>
+     */
+    public static function sleep(float $seconds): self
+    {
+        return new self(self::TAG_SLEEP, $seconds);
+    }
+
     // --- Instance methods ---
 
     /**
@@ -249,6 +260,7 @@ final class IO implements Kind, BrandAware
         ?callable $onCede = null,
         ?callable $onStart = null,
         ?callable $onNever = null,
+        ?callable $onSleep = null,
     ): mixed {
         $current = $this;
         /** @var array<array{int, mixed}> $stack */
@@ -351,6 +363,13 @@ final class IO implements Kind, BrandAware
                 case self::TAG_CEDE:
                     if ($onCede) {
                         $onCede();
+                    }
+                    $current = self::pure(null);
+                    break;
+
+                case self::TAG_SLEEP:
+                    if ($onSleep) {
+                        $onSleep($current->value);
                     }
                     $current = self::pure(null);
                     break;

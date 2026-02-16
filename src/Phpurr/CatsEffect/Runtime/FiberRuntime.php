@@ -29,7 +29,18 @@ final class FiberRuntime implements IORuntime
     public function unsafeRunSync(IO $io): mixed
     {
         $ioFiber = $this->unsafeRunFiber($io);
-        $this->scheduler->run();
+
+        // Run the scheduler until the root fiber completes (not all fibers)
+        while ($ioFiber->getOutcome() === null) {
+            if (!$this->scheduler->tick()) {
+                // No work done — check for sleeping fibers
+                if (!$this->scheduler->isEmpty()) {
+                    usleep(1000);
+                } else {
+                    break;
+                }
+            }
+        }
 
         $outcome = $ioFiber->getOutcome();
         if ($outcome === null) {
@@ -82,6 +93,9 @@ final class FiberRuntime implements IORuntime
                 while (true) {
                     \Fiber::suspend();
                 }
+            },
+            onSleep: function (float $seconds) {
+                $this->scheduler->sleepCurrentFor($seconds);
             },
         );
     }

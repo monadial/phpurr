@@ -5,16 +5,20 @@ declare(strict_types=1);
 namespace Phpurr\CatsEffect\Instances;
 
 use Phpurr\Cats\Core\Kind;
+use Phpurr\CatsEffect\Core\GenTemporal;
 use Phpurr\CatsEffect\Core\Sync;
 use Phpurr\CatsEffect\IO;
 use Phpurr\CatsEffect\Outcome;
+use Phpurr\CatsEffect\Std\Deferred;
+use Phpurr\CatsEffect\Std\Ref;
 
 /**
- * Typeclass instances for IO: Monad, MonadError, MonadCancel, Sync.
+ * Typeclass instances for IO: full hierarchy up to GenTemporal + Sync.
  *
+ * @implements GenTemporal<IOKind>
  * @implements Sync<IOKind>
  */
-final class IOInstances implements Sync
+final class IOInstances implements GenTemporal, Sync
 {
     // --- Invariant ---
 
@@ -170,5 +174,80 @@ final class IOInstances implements Sync
     public function blocking(callable $thunk): Kind
     {
         return IO::blocking($thunk);
+    }
+
+    // --- GenSpawn ---
+
+    public function start(Kind $fa): Kind
+    {
+        return IO::fix($fa)->start();
+    }
+
+    public function racePair(Kind $fa, Kind $fb): Kind
+    {
+        // Will be fully implemented in Phase 7 (Async)
+        throw new \LogicException('racePair requires Async runtime support');
+    }
+
+    public function never(): Kind
+    {
+        return IO::never();
+    }
+
+    public function cede(): Kind
+    {
+        return IO::cede();
+    }
+
+    // --- GenConcurrent ---
+
+    public function ref(mixed $a): Kind
+    {
+        return Ref::of($a);
+    }
+
+    public function deferred(): Kind
+    {
+        return Deferred::create();
+    }
+
+    // --- GenTemporal ---
+
+    public function sleep(float $seconds): Kind
+    {
+        return IO::sleep($seconds);
+    }
+
+    public function timeoutTo(Kind $fa, float $seconds, Kind $fallback): Kind
+    {
+        // Start the effect as a fiber, then poll it with a deadline.
+        // Uses cede to cooperatively yield between polls.
+        return IO::fix($fa)->start()->flatMap(function ($fiber) use ($seconds, $fallback) {
+            $deadline = microtime(true) + $seconds;
+
+            // Recursive poll: check fiber outcome, yield, repeat until done or timeout
+            $poll = null;
+            $poll = function () use ($fiber, &$poll, &$deadline, $fallback): IO {
+                return IO::delay(function () use ($fiber, &$deadline) {
+                    return [$fiber->getOutcome(), microtime(true) >= $deadline];
+                })->flatMap(function ($state) use ($fiber, &$poll, $fallback) {
+                    [$outcome, $expired] = $state;
+                    if ($outcome !== null) {
+                        return $outcome->match(
+                            fn(IO $r) => $r,
+                            fn(\Throwable $e) => IO::raiseError($e),
+                            fn() => IO::raiseError(new \RuntimeException('Canceled')),
+                        );
+                    }
+                    if ($expired) {
+                        $fiber->requestCancel();
+                        return IO::fix($fallback);
+                    }
+                    return IO::cede()->flatMap(fn() => ($poll)());
+                });
+            };
+
+            return $poll();
+        });
     }
 }
