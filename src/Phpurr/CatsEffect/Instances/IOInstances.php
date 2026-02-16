@@ -5,16 +5,16 @@ declare(strict_types=1);
 namespace Phpurr\CatsEffect\Instances;
 
 use Phpurr\Cats\Core\Kind;
-use Phpurr\CatsEffect\Core\MonadCancel;
+use Phpurr\CatsEffect\Core\Sync;
 use Phpurr\CatsEffect\IO;
 use Phpurr\CatsEffect\Outcome;
 
 /**
- * Typeclass instances for IO: Monad, MonadError, MonadCancel.
+ * Typeclass instances for IO: Monad, MonadError, MonadCancel, Sync.
  *
- * @implements MonadCancel<IOKind, \Throwable>
+ * @implements Sync<IOKind>
  */
-final class IOInstances implements MonadCancel
+final class IOInstances implements Sync
 {
     // --- Invariant ---
 
@@ -158,5 +158,17 @@ final class IOInstances implements MonadCancel
                 }
             );
         });
+    }
+
+    // --- Sync ---
+
+    public function delay(callable $thunk): Kind
+    {
+        return IO::delay($thunk);
+    }
+
+    public function blocking(callable $thunk): Kind
+    {
+        return IO::blocking($thunk);
     }
 }

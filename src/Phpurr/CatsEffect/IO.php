@@ -28,6 +28,7 @@ final class IO implements Kind, BrandAware
     private const TAG_CEDE = 'cede';
     private const TAG_START = 'start';
     private const TAG_NEVER = 'never';
+    private const TAG_BLOCKING = 'blocking';
     private const TAG_CANCELED = 'canceled';
     private const TAG_ON_CANCEL = 'onCancel';
     private const TAG_UNCANCELABLE = 'uncancelable';
@@ -91,6 +92,22 @@ final class IO implements Kind, BrandAware
     public static function delay(callable $thunk): self
     {
         return new self(self::TAG_DELAY, null, null, $thunk);
+    }
+
+    /**
+     * Yield to the scheduler (cooperative yield point).
+     * @return IO<null>
+     */
+    /**
+     * Suspend a blocking side-effectful computation.
+     * In the current Fiber runtime, behaves identically to delay.
+     * @template B
+     * @param callable(): B $thunk
+     * @return IO<B>
+     */
+    public static function blocking(callable $thunk): self
+    {
+        return new self(self::TAG_BLOCKING, null, null, $thunk);
     }
 
     /**
@@ -303,6 +320,7 @@ final class IO implements Kind, BrandAware
                     throw $error;
 
                 case self::TAG_DELAY:
+                case self::TAG_BLOCKING:
                     try {
                         $current = self::pure(($current->fn)());
                     } catch (\Throwable $e) {
