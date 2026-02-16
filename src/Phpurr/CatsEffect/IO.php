@@ -71,6 +71,20 @@ final class IO implements Kind, BrandAware
      * @param callable(): B $thunk
      * @return IO<B>
      */
+    /**
+     * IO that returns null (unit value).
+     * @return IO<null>
+     */
+    public static function unit(): self
+    {
+        return self::pure(null);
+    }
+
+    /**
+     * @template B
+     * @param callable(): B $thunk
+     * @return IO<B>
+     */
     public static function delay(callable $thunk): self
     {
         return new self(self::TAG_DELAY, null, null, $thunk);
@@ -96,6 +110,25 @@ final class IO implements Kind, BrandAware
     public function flatMap(callable $f): self
     {
         return new self(self::TAG_FLAT_MAP, null, $this, $f);
+    }
+
+    /**
+     * Convert errors to Either values.
+     * @return IO<Either<Throwable, A>>
+     */
+    public function attempt(): self
+    {
+        return new self(self::TAG_ATTEMPT, null, $this);
+    }
+
+    /**
+     * Handle errors by providing a recovery IO.
+     * @param callable(\Throwable): IO<A> $f
+     * @return IO<A>
+     */
+    public function handleErrorWith(callable $f): self
+    {
+        return new self(self::TAG_HANDLE_ERROR_WITH, null, $this, $f);
     }
 
     // --- Execution ---

@@ -161,4 +161,73 @@ final class IOTest extends TestCase
         }
         $this->assertSame(10000, $io->unsafeRunSync());
     }
+
+    // --- Attempt ---
+
+    public function testAttemptSuccess(): void
+    {
+        $io = IO::pure(42)->attempt();
+        $result = $io->unsafeRunSync();
+        $this->assertInstanceOf(\Phpurr\Cats\Data\Right::class, $result);
+        $this->assertSame(42, $result->value);
+    }
+
+    public function testAttemptError(): void
+    {
+        $io = IO::raiseError(new \RuntimeException('boom'))->attempt();
+        $result = $io->unsafeRunSync();
+        $this->assertInstanceOf(\Phpurr\Cats\Data\Left::class, $result);
+        $this->assertInstanceOf(\RuntimeException::class, $result->value);
+    }
+
+    public function testAttemptDelayError(): void
+    {
+        $io = IO::delay(fn() => throw new \RuntimeException('oops'))->attempt();
+        $result = $io->unsafeRunSync();
+        $this->assertInstanceOf(\Phpurr\Cats\Data\Left::class, $result);
+    }
+
+    // --- HandleErrorWith ---
+
+    public function testHandleErrorWith(): void
+    {
+        $io = IO::raiseError(new \RuntimeException('fail'))
+            ->handleErrorWith(fn(\Throwable $e) => IO::pure('recovered: ' . $e->getMessage()));
+        $this->assertSame('recovered: fail', $io->unsafeRunSync());
+    }
+
+    public function testHandleErrorWithNoError(): void
+    {
+        $io = IO::pure(42)
+            ->handleErrorWith(fn(\Throwable $e) => IO::pure(-1));
+        $this->assertSame(42, $io->unsafeRunSync());
+    }
+
+    public function testHandleErrorWithReraisesDifferentError(): void
+    {
+        $io = IO::raiseError(new \RuntimeException('first'))
+            ->handleErrorWith(fn($e) => IO::raiseError(new \LogicException('second')));
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('second');
+        $io->unsafeRunSync();
+    }
+
+    public function testAttemptThenFlatMap(): void
+    {
+        $io = IO::raiseError(new \RuntimeException('fail'))
+            ->attempt()
+            ->flatMap(fn($either) => IO::pure($either->match(
+                fn($e) => 'error: ' . $e->getMessage(),
+                fn($a) => 'ok: ' . $a,
+            )));
+        $this->assertSame('error: fail', $io->unsafeRunSync());
+    }
+
+    // --- Convenience: unit ---
+
+    public function testVoidUnit(): void
+    {
+        $io = IO::unit();
+        $this->assertNull($io->unsafeRunSync());
+    }
 }
