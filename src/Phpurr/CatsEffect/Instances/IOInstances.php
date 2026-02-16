@@ -5,15 +5,16 @@ declare(strict_types=1);
 namespace Phpurr\CatsEffect\Instances;
 
 use Phpurr\Cats\Core\Kind;
-use Phpurr\Cats\Core\MonadError;
+use Phpurr\CatsEffect\Core\MonadCancel;
 use Phpurr\CatsEffect\IO;
+use Phpurr\CatsEffect\Outcome;
 
 /**
- * Typeclass instances for IO: Monad, MonadError.
+ * Typeclass instances for IO: Monad, MonadError, MonadCancel.
  *
- * @implements MonadError<IOKind, \Throwable>
+ * @implements MonadCancel<IOKind, \Throwable>
  */
-final class IOInstances implements MonadError
+final class IOInstances implements MonadCancel
 {
     // --- Invariant ---
 
@@ -100,5 +101,62 @@ final class IOInstances implements MonadError
         return $this->flatMap($fa, fn(mixed $a) =>
             $predicate($a) ? IO::pure($a) : IO::raiseError($error)
         );
+    }
+
+    // --- MonadCancel ---
+
+    public function canceled(): Kind
+    {
+        return IO::canceled();
+    }
+
+    public function onCancel(Kind $fa, Kind $fin): Kind
+    {
+        return IO::fix($fa)->onCancel(IO::fix($fin));
+    }
+
+    public function uncancelable(callable $body): Kind
+    {
+        return IO::uncancelable($body);
+    }
+
+    public function forceR(Kind $fa, Kind $fb): Kind
+    {
+        return $this->flatMap($fa, fn() => $fb);
+    }
+
+    public function guaranteeCase(Kind $fa, callable $fin): Kind
+    {
+        return IO::fix($fa)
+            ->onCancel(IO::fix($fin(Outcome::canceled())))
+            ->attempt()
+            ->flatMap(function ($either) use ($fin) {
+                return $either->match(
+                    function (\Throwable $e) use ($fin) {
+                        return IO::fix($fin(Outcome::errored($e)))
+                            ->flatMap(function () use ($e) {
+                                return IO::raiseError($e);
+                            });
+                    },
+                    function ($a) use ($fin) {
+                        return IO::fix($fin(Outcome::succeeded(IO::pure($a))))
+                            ->map(function () use ($a) {
+                                return $a;
+                            });
+                    },
+                );
+            });
+    }
+
+    public function bracket(Kind $acquire, callable $use, callable $release): Kind
+    {
+        return $this->flatMap($acquire, function ($resource) use ($use, $release) {
+            return $this->guaranteeCase(
+                $use($resource),
+                function (Outcome $outcome) use ($resource, $release) {
+                    return $release($resource);
+                }
+            );
+        });
     }
 }
