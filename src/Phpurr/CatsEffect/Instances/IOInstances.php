@@ -5,20 +5,18 @@ declare(strict_types=1);
 namespace Phpurr\CatsEffect\Instances;
 
 use Phpurr\Cats\Core\Kind;
-use Phpurr\CatsEffect\Core\GenTemporal;
-use Phpurr\CatsEffect\Core\Sync;
+use Phpurr\CatsEffect\Core\Async;
 use Phpurr\CatsEffect\IO;
 use Phpurr\CatsEffect\Outcome;
 use Phpurr\CatsEffect\Std\Deferred;
 use Phpurr\CatsEffect\Std\Ref;
 
 /**
- * Typeclass instances for IO: full hierarchy up to GenTemporal + Sync.
+ * Typeclass instances for IO: full hierarchy up to Async.
  *
- * @implements GenTemporal<IOKind>
- * @implements Sync<IOKind>
+ * @implements Async<IOKind>
  */
-final class IOInstances implements GenTemporal, Sync
+final class IOInstances implements Async
 {
     // --- Invariant ---
 
@@ -249,5 +247,12 @@ final class IOInstances implements GenTemporal, Sync
 
             return $poll();
         });
+    }
+
+    // --- Async ---
+
+    public function async(callable $cb): Kind
+    {
+        return IO::async($cb);
     }
 }

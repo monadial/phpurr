@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Phpurr\CatsEffect\Runtime;
 
+use Phpurr\Cats\Data\Either;
 use Phpurr\CatsEffect\CanceledException;
 use Phpurr\CatsEffect\IO;
 use Phpurr\CatsEffect\IOFiber;
@@ -96,6 +97,31 @@ final class FiberRuntime implements IORuntime
             },
             onSleep: function (float $seconds) {
                 $this->scheduler->sleepCurrentFor($seconds);
+            },
+            onAsync: function (callable $register): Either {
+                $result = null;
+                $completed = false;
+                $currentFiber = \Fiber::getCurrent();
+
+                $cb = function (Either $either) use (&$result, &$completed, $currentFiber) {
+                    $result = $either;
+                    $completed = true;
+                    // If the fiber is suspended, re-enqueue it
+                    if ($currentFiber !== null && $currentFiber->isSuspended()) {
+                        $this->scheduler->enqueueFiber($currentFiber);
+                    }
+                };
+
+                $finalizer = $register($cb);
+
+                if ($completed) {
+                    // Callback fired synchronously
+                    return $result;
+                }
+
+                // Callback hasn't fired yet — park until it does
+                \Fiber::suspend('sleep');
+                return $result;
             },
         );
     }

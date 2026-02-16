@@ -33,6 +33,7 @@ final class IO implements Kind, BrandAware
     private const TAG_ON_CANCEL = 'onCancel';
     private const TAG_UNCANCELABLE = 'uncancelable';
     private const TAG_SLEEP = 'sleep';
+    private const TAG_ASYNC = 'async';
 
     // Frame types for the continuation stack
     private const FRAME_MAP = 0;
@@ -158,6 +159,21 @@ final class IO implements Kind, BrandAware
         return new self(self::TAG_SLEEP, $seconds);
     }
 
+    /**
+     * Create an asynchronous IO from a callback-based API.
+     *
+     * The callback receives `callable(Either): void` to signal completion.
+     * Returns an optional finalizer IO, or null.
+     *
+     * @template B
+     * @param callable(callable(\Phpurr\Cats\Data\Either): void): (IO|null) $cb
+     * @return IO<B>
+     */
+    public static function async(callable $cb): self
+    {
+        return new self(self::TAG_ASYNC, null, null, $cb);
+    }
+
     // --- Instance methods ---
 
     /**
@@ -261,6 +277,7 @@ final class IO implements Kind, BrandAware
         ?callable $onStart = null,
         ?callable $onNever = null,
         ?callable $onSleep = null,
+        ?callable $onAsync = null,
     ): mixed {
         $current = $this;
         /** @var array<array{int, mixed}> $stack */
@@ -372,6 +389,26 @@ final class IO implements Kind, BrandAware
                         $onSleep($current->value);
                     }
                     $current = self::pure(null);
+                    break;
+
+                case self::TAG_ASYNC:
+                    if ($onAsync) {
+                        $result = $onAsync($current->fn);
+                    } else {
+                        // Synchronous fallback: invoke callback, collect result
+                        $result = null;
+                        $cb = function (\Phpurr\Cats\Data\Either $either) use (&$result) {
+                            $result = $either;
+                        };
+                        ($current->fn)($cb);
+                    }
+                    if ($result === null) {
+                        throw new \LogicException('Async callback was not invoked');
+                    }
+                    $current = $result->match(
+                        fn(\Throwable $e) => self::raiseError($e),
+                        fn($a) => self::pure($a),
+                    );
                     break;
 
                 case self::TAG_START:
