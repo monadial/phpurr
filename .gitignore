@@ -4,3 +4,4 @@
 /.phpcs-cache
 /.env
 /.idea/
+/.worktrees/
