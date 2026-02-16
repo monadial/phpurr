@@ -36,7 +36,8 @@
             "src/Phpurr/Cats/Syntax/BifunctorSyntax.php",
             "src/Phpurr/Cats/Syntax/SemigroupKSyntax.php",
             "src/Phpurr/Cats/Syntax/TraverseSyntax.php",
-            "src/Phpurr/Cats/init.php"
+            "src/Phpurr/Cats/init.php",
+            "src/Phpurr/CatsEffect/Syntax/IOSyntax.php"
         ]
     },
     "autoload-dev": {
