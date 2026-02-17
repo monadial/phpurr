@@ -13,7 +13,7 @@ RUN apt-get update && apt-get install -y \
     unzip \
     git \
     curl \
-    && docker-php-ext-install bcmath
+    && docker-php-ext-install bcmath pdo pdo_mysql
 
 RUN pecl install xdebug \
     && docker-php-ext-enable xdebug

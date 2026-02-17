@@ -58,8 +58,10 @@ final class PipeSyntaxTest extends TestCase
 
     public function testPipeOperatorWithMap(): void
     {
-        $result = Option::some(21) |> map(fn(int $x) => $x * 2) |> getOrElse(0);
-        
+        $result = Option::some(21)
+            |> map(fn(int $x) => $x * 2)
+            |> getOrElse(0);
+
         $this->assertSame(42, $result);
     }
 

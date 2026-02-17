@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Phpurr\CatsEffect\Syntax;
 
+use Closure;
 use Phpurr\CatsEffect\IO;
 
 /**
@@ -20,66 +21,62 @@ use Phpurr\CatsEffect\IO;
  * @template A
  * @template B
  * @param callable(A): B $f
- * @return \Closure(IO<A>): IO<B>
+ * @return \Closure(\Phpurr\CatsEffect\IO<A>): \Phpurr\CatsEffect\IO<B>
  */
-function io_map(callable $f): \Closure
+function io_map(callable $f): Closure
 {
-    return fn(IO $io) => $io->map($f);
+    return static fn (IO $io) => $io->map($f);
 }
 
 /**
  * @template A
  * @template B
- * @param callable(A): IO<B> $f
- * @return \Closure(IO<A>): IO<B>
+ * @param callable(A): \Phpurr\CatsEffect\IO<B> $f
+ * @return \Closure(\Phpurr\CatsEffect\IO<A>): \Phpurr\CatsEffect\IO<B>
  */
-function io_flatMap(callable $f): \Closure
+function io_flatMap(callable $f): Closure
 {
-    return fn(IO $io) => $io->flatMap($f);
+    return static fn (IO $io) => $io->flatMap($f);
 }
 
-/**
- * @return \Closure(IO<A>): IO<Either<\Throwable, A>>
- */
-function io_attempt(): \Closure
+/** @return \Closure(\Phpurr\CatsEffect\IO<\Phpurr\CatsEffect\Syntax\A>): \Phpurr\CatsEffect\IO<\Phpurr\CatsEffect\Syntax\Either<\Throwable, \Phpurr\CatsEffect\Syntax\A>> */
+function io_attempt(): Closure
 {
-    return fn(IO $io) => $io->attempt();
+    return static fn (IO $io) => $io->attempt();
 }
 
 /**
  * @template A
- * @param callable(\Throwable): IO<A> $f
- * @return \Closure(IO<A>): IO<A>
+ * @param callable(\Throwable): \Phpurr\CatsEffect\IO<A> $f
+ * @return \Closure(\Phpurr\CatsEffect\IO<A>): \Phpurr\CatsEffect\IO<A>
  */
-function io_handleErrorWith(callable $f): \Closure
+function io_handleErrorWith(callable $f): Closure
 {
-    return fn(IO $io) => $io->handleErrorWith($f);
+    return static fn (IO $io) => $io->handleErrorWith($f);
+}
+
+/** @return \Closure(\Phpurr\CatsEffect\IO<\Phpurr\CatsEffect\Syntax\A>): \Phpurr\CatsEffect\IO<\Phpurr\CatsEffect\Syntax\IOFiber<\Phpurr\CatsEffect\Syntax\A>> */
+function io_start(): Closure
+{
+    return static fn (IO $io) => $io->start();
 }
 
 /**
- * @return \Closure(IO<A>): IO<IOFiber<A>>
+ * @param \Phpurr\CatsEffect\IO<mixed> $finalizer
+ * @return \Closure(\Phpurr\CatsEffect\IO<\Phpurr\CatsEffect\Syntax\A>): \Phpurr\CatsEffect\IO<\Phpurr\CatsEffect\Syntax\A>
  */
-function io_start(): \Closure
+function io_onCancel(IO $finalizer): Closure
 {
-    return fn(IO $io) => $io->start();
+    return static fn (IO $io) => $io->onCancel($finalizer);
 }
 
 /**
- * @param IO<mixed> $finalizer
- * @return \Closure(IO<A>): IO<A>
+ * @param \Phpurr\CatsEffect\IO<mixed> $finalizer
+ * @return \Closure(\Phpurr\CatsEffect\IO<\Phpurr\CatsEffect\Syntax\A>): \Phpurr\CatsEffect\IO<\Phpurr\CatsEffect\Syntax\A>
  */
-function io_onCancel(IO $finalizer): \Closure
+function io_guarantee(IO $finalizer): Closure
 {
-    return fn(IO $io) => $io->onCancel($finalizer);
-}
-
-/**
- * @param IO<mixed> $finalizer
- * @return \Closure(IO<A>): IO<A>
- */
-function io_guarantee(IO $finalizer): \Closure
-{
-    return fn(IO $io) => $io->guarantee($finalizer);
+    return static fn (IO $io) => $io->guarantee($finalizer);
 }
 
 /**
@@ -87,19 +84,19 @@ function io_guarantee(IO $finalizer): \Closure
  *
  * @template B
  * @param B $value
- * @return \Closure(IO<mixed>): IO<B>
+ * @return \Closure(\Phpurr\CatsEffect\IO<mixed>): \Phpurr\CatsEffect\IO<B>
  */
-function io_as(mixed $value): \Closure
+function io_as(mixed $value): Closure
 {
-    return fn(IO $io) => $io->map(fn() => $value);
+    return static fn (IO $io) => $io->map(static fn () => $value);
 }
 
 /**
  * Replace the result with null.
  *
- * @return \Closure(IO<mixed>): IO<null>
+ * @return \Closure(\Phpurr\CatsEffect\IO<mixed>): \Phpurr\CatsEffect\IO<null>
  */
-function io_void(): \Closure
+function io_void(): Closure
 {
-    return fn(IO $io) => $io->map(fn() => null);
+    return static fn (IO $io) => $io->map(static fn () => null);
 }
